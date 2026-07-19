@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8 ">
+    <title>智能笔记管理系统</title>
+</head>
+<body>
+    <h2>我的笔记</h2>
+    <div>
+        <input type="text" id="searchInput" placeholder="搜索笔记...">
+        <button onclick="searchNotes()">搜索</button>
+        <a href="/create_note">写笔记</a>
+    </div>
+    <div>
+        <input type="text" id="tagName" placeholder="标签名">
+        <button onclick="createTag()">创建标签</button>
+    </div>
+    <div id="tagList"></div>
+    <br>
+    <div id="noteList"></div>
+    <script>
+    const token=localStorage.getItem('token');
+    if (!token)
+    {
+         window.location.href='/login_page';
+    }
+    async function loadNotes(){
+        const response=await fetch('/notes',{
+            headers:{'Authorization':'Bearer '+token}
+        });
+        const data=await response.json();
+        const list=document.getElementById('noteList');
+        list.innerHTML='';
+        if (data.data && data.data.length>0){
+            data.data.forEach(function(note){
+                list.innerHTML += '<div><h3>' + note.title + '</h3><p>' + note.content + '</p><a href="/edit_note/' + note.id + '">编辑</a> <button onclick="addTagToNote(' + note.id + ')">打标签</button> <button onclick="favoriteNote(' + note.id + ')">收藏</button> <button onclick="deleteNote(' + note.id + ')">删除</button></div>';                });
+            }else{
+            list.innerHTML='<p>还没有笔记，去写一篇吧</p>';
+        }
+    }
+    async function searchNotes(){
+        const keyword=document.getElementById('searchInput').value;
+        const response=await fetch('/notes/search?keyword='+keyword,{
+            headers:{'Authorization':'Bearer '+token}
+        })
+        const data=await response.json();
+        const list=document.getElementById('noteList');
+        list.innerHTML='';
+        if(data.data && data.data.length>0){
+            data.data.forEach(function(note){
+                noteList.innerHTML += '<div><h3>' + note.title + '</h3><p>' + note.content + '</p><a href="/edit_note/' + note.id + '">编辑</a> <button onclick="addTagToNote(' + note.id + ')">打标签</button> <button onclick="favoriteNote(' + note.id + ')">收藏</button> <button onclick="deleteNote(' + note.id + ')">删除</button></div>';            });
+        }else {
+            list.innerHTML='<p>没搜到相关笔记</p>';
+        }
+    }
+    loadNotes();
+    loadTags();
+    //删除笔记的函数
+    async function deleteNote(id){
+        if (!confirm('确定要删除这篇笔记吗')) {
+            return ;
+        }
+        try {
+            const response =await fetch('/notes/'+id,{
+                method:'DELETE',
+                headers:{
+                    'Authorization':'Bearer '+token
+                }
+            });
+            const data=await response.json();
+            if(data.code===200){
+                loadNotes();
+            }else {
+                alert(data.msg);
+            }
+        }catch (error){
+            console.error('删除失败:',error);
+            alert('删除失败');
+        }
+    }
+    //加载所有标签，显示在页面上，点击可筛选
+    async function loadTags() {
+        const response=await fetch('/tags', {
+            headers:{'Authorization':'Bearer '+token}
+        });
+        const data=await response.json();
+        const tagList=document.getElementById('tagList');
+        tagList.innerHTML='<button onclick="loadNotes()">全部</button> ';
+        data.data.forEach(function(tag){
+            tagList.innerHTML+='<button onclick="filterByTag(' +tag.id+ ')">'+tag.name+'</button>';
+        });
+    }
+    //创建新标签
+    async function createTag() {
+        const name=document.getElementById('tagName').value;
+        if(!name) {
+            alert('请输入签名');
+            return;
+        }
+        const response = await fetch('/tags',{
+            method:'POST',
+            headers:{
+                'Content-Type':'application/json',
+                'Authorization':'Bearer '+token
+            },
+            body:JSON.stringify({name:name})
+        });
+        const data=await response.json();
+        if(data.code===200) {
+            alert('创建成功');
+            document.getElementById('tagName').value='';
+            loadTags();
+        }else {
+            alert(data.msg);
+        }
+    }
+    //按标签筛选笔记
+    async function filterByTag(tagId) {
+        const response=await fetch('/tags/' +tagId+ '/notes',{
+            headers:{'Authorization':'Bearer '+token}
+        });
+        const data=await response.json();
+        const list=document.getElementById('noteList');
+        list.innerHTML='';
+        if(data.data && data.data.length>0) {
+            data.data.forEach(function(note) {
+                list.innerHTML += '<div><h3>' + note.title + '</h3><p>' + note.content + '</p><a href="/edit_note/' + note.id + '">编辑</a> <button onclick="addTagToNote(' + note.id + ')">打标签</button> <button onclick="favoriteNote(' + note.id + ')">收藏</button> <button onclick="deleteNote(' + note.id + ')">删除</button></div>';
+            });
+        } else {
+            list.innerHTML='<p>该标签下没有笔记</p>';
+        }
+    }
+    //给笔记打标签
+    async function addTagToNote(noteId) {
+        const tagName=prompt('请输入标签名：');
+        if(!tagName) return;
+
+        const tagResponse=await fetch('/tags',{
+             headers:{'Authorization':'Bearer '+token}
+        });
+        const tagData=await tagResponse.json();
+        let tagId=null;
+        for (let i=0;i<tagData.data.length;i++) {
+            if (tagData.data[i].name===tagName) {
+                tagId=tagData.data[i].id;
+                break;
+            }
+        }
+        if(!tagId) {
+            alert('标签不存在，请先创建标签');
+            return;
+        }
+        const response=await fetch('/notes/'+noteId+'/tags',{
+            method:'POST',
+            headers:{
+                'Content-Type':'application/json',
+                'Authorization':'Bearer '+token
+            },
+            body:JSON.stringify({tag_id:tagId})
+        });
+        const data=await response.json();
+        if(data.code===200) {
+            alert('打标签成功');
+        } else {
+            alert(data.msg);
+        }
+    }
+    //收藏笔记
+    async function favoriteNote(noteId) {
+        const response=await fetch('/notes/'+noteId+'/favorite',{
+            method:'POST',
+            headers:{'Authorization':'Bearer '+token}
+        });
+        const data=await response.json();
+        if(data.code===200) {
+            alert('收藏成功');
+        } else {
+            alert(data.msg);
+        }
+    }
+    </script>
+</body>
+</html>

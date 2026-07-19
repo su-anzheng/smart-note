@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>登录 - 智能笔记管理系统</title>
+</head>
+<body>
+    <h2>登录</h2>
+    <form id="loginForm">
+        <div>
+            <label>用户名：</label>
+        <input type="text" id="username" required>
+
+        </div>
+        <div>
+            <label>密码：</label>
+            <input type="password" id="password" required>
+        </div>
+        <button type="submit">登录</button>
+    </form>
+    <p>没有账号?<a href="/register">去注册</a> </p>
+
+<script>
+document.getElementById('loginForm').addEventListener('submit',async function(e) {
+    e.preventDefault();
+    const username=document.getElementById('username').value;
+    const password=document.getElementById('password').value;
+
+    const  response=await fetch('/login',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({username,password})
+    });
+    const data=await response.json();
+    if(data.code===200){
+        localStorage.setItem('token',data.token);
+        window.location.href='/';
+    }else {
+        alert(data.msg);
+    }
+});
+</script>
+
+
+</body>
+</html>
+
+

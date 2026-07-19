@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>注册 - 智能笔记管理系统</title>
+</head>
+<body>
+    <h2>注册</h2>
+    <form id="register">
+        <div>
+            <label>用户名：</label>
+        <input type="text" id="username" required>
+
+        </div>
+        <div>
+            <label>密码：</label>
+            <input type="password" id="password" required>
+        </div>
+        <button type="submit">注册 </button>
+    </form>
+    <p>注册成功<a href="/login_page">去登录</a> </p>
+
+<script>
+document.getElementById('register').addEventListener('submit',async function(e) {
+    e.preventDefault();
+    const username=document.getElementById('username').value;
+    const password=document.getElementById('password').value;
+
+    const  response=await fetch('/register',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({username,password})
+    });
+    const data=await response.json();
+    if(data.code===200){
+        localStorage.setItem('token',data.token);
+        window.location.href='/login_page';
+    }else {
+        alert(data.msg);
+    }
+});
+</script>
+
+
+</body>
+</html>
